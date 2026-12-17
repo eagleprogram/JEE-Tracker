@@ -378,6 +378,11 @@ let bootGateActive = false;
 export function runBootSignInGate() {
     return new Promise((resolve) => {
         if (getCurrentUser()) { resolve(); return; } // already signed in — nothing to gate
+        // Offline: Google sign-in cannot work, and a signed-in user may only
+        // look like a guest because the auth session has not restored yet.
+        // Don't put a blocking sign-in modal over an app that is fully usable
+        // from local data — the periodic reminder re-checks once back online.
+        if (typeof navigator !== "undefined" && navigator.onLine === false) { resolve(); return; }
         if (getRawFlag(GUEST_REMINDER_IGNORED_DATE_KEY) === getTodayKey()) { resolve(); return; } // ignored for today
         let snoozeUntil = parseInt(getRawFlag(GUEST_REMINDER_SNOOZE_KEY) || "0", 10);
         if (snoozeUntil - Date.now() > 0) { resolve(); return; } // still inside a Remind-Later window
@@ -427,6 +432,11 @@ export function maybeShowGuestSignInReminder() {
     // is somehow already visible from a prior call) keeps every show/lock
     // paired with exactly one hide/unlock.
     if (bootGateActive) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        // Can't sign in offline — try again as soon as the connection returns.
+        window.addEventListener("online", () => setTimeout(maybeShowGuestSignInReminder, 1500), { once: true });
+        return;
+    }
     let existingModal = document.getElementById("guest-reminder-modal");
     if (existingModal && existingModal.style.display === "flex") return;
     if (getRawFlag(GUEST_REMINDER_IGNORED_DATE_KEY) === getTodayKey()) return;

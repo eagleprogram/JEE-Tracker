@@ -5,7 +5,7 @@
 // thing that makes the activate handler below delete the old cache and let
 // the new files be fetched fresh. Forgetting this step means fixes silently
 // never reach anyone who doesn't manually hard-refresh.
-const CACHE_NAME = "jee-tracker-v2.8.13";
+const CACHE_NAME = "jee-tracker-v2.8.14";
 
 // ----------------- BACKGROUND PUSH (Firebase Cloud Messaging) -----------------
 // Handles push messages that arrive while no tab of this app is open or
@@ -81,6 +81,7 @@ const APP_SHELL = [
   "./js/week-nav.js",
   "./js/syllabus.js",
   "./js/mocktest.js",
+  "./js/mistakes.js",
   "./js/youtube.js",
   "./js/charts.js",
   "./js/reports.js",
@@ -93,27 +94,55 @@ const APP_SHELL = [
   "./assets/icon-512.png",
   "./assets/icon-192-maskable.png",
   "./assets/icon-512-maskable.png",
-  "./assets/target-icon.png"
+  "./assets/target-icon.png",
+  "./assets/garden-icon.png"
 ];
 
+// Third-party files that index.html loads with plain <script>/<link> tags.
+// They are cross-origin, so before this fix the service worker ignored them
+// completely: offline, `firebase` and `JSZip` simply did not exist and the
+// Google Fonts stylesheet failed. Caching them lets the app boot (and the
+// signed-in Firebase session restore) with no connection. Versions are
+// pinned in the URLs, so cache-first is safe.
+const CDN_PRECACHE = [
+  "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
+  "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js",
+  "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js",
+  "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+  "https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Sora:wght@700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+];
+
+function isCacheableCdn(url) {
+  if (url.hostname === "www.gstatic.com") return url.pathname.startsWith("/firebasejs/");
+  return url.hostname === "cdnjs.cloudflare.com" ||
+         url.hostname === "fonts.googleapis.com" ||
+         url.hostname === "fonts.gstatic.com";
+}
+
 self.addEventListener("install", (event) => {
-  // cache.addAll(urls) fetches each URL with the browser's DEFAULT cache
-  // mode, which is allowed to reuse the browser's own HTTP disk cache — so
-  // a "fresh" install under a new CACHE_NAME could still populate itself
-  // with stale files if they were disk-cached, silently defeating the
-  // whole point of bumping the version above. Requesting each file with
-  // {cache: "reload"} forces a real network round-trip, bypassing the disk
-  // cache, so the new cache is guaranteed to hold what's actually deployed.
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => Promise.all(
-        APP_SHELL.map((url) =>
-          fetch(new Request(url, { cache: "reload" }))
-            .then((res) => cache.put(url, res))
-        )
-      ))
-      .then(() => self.skipWaiting())
-  );
+  // {cache: "reload"} forces a real network round-trip so the new cache
+  // holds what is actually deployed, not a stale browser-disk-cached copy.
+  // A non-OK response (e.g. a 404 for a file missing from the repo) now
+  // fails the install instead of being cached as if it were the file —
+  // the old worker keeps running and the problem is visible, rather than
+  // silently shipping an offline cache with a broken module in it.
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.all(APP_SHELL.map(async (url) => {
+      const res = await fetch(new Request(url, { cache: "reload" }));
+      if (!res.ok) throw new Error("Precache failed for " + url + " (" + res.status + ")");
+      await cache.put(url, res);
+    }));
+    // CDN files are best-effort: if one is unreachable right now the
+    // runtime handler below still caches it the first time it loads.
+    await Promise.all(CDN_PRECACHE.map((url) =>
+      fetch(new Request(url, { mode: "no-cors" }))
+        .then((res) => cache.put(url, res))
+        .catch(() => {})
+    ));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -130,14 +159,35 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
 
-  // Only handle same-origin GET requests. Everything else (Firebase,
-  // YouTube API, Google Fonts, the Cloudflare email Worker) goes straight
-  // to the network untouched.
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) {
+  // Cross-origin: only the pinned CDN files listed above are handled
+  // (cache-first, refreshed in the background). Firebase/Firestore/Auth
+  // API calls, YouTube, Google Calendar and the email Worker are NOT
+  // touched and go straight to the network.
+  if (url.origin !== self.location.origin) {
+    if (!isCacheableCdn(url)) return;
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const network = fetch(req).then((res) => {
+          if (res && (res.ok || res.type === "opaque")) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        });
+        if (cached) {
+          event.waitUntil(network.catch(() => {}));
+          return cached;
+        }
+        return network;
+      })
+    );
     return;
   }
 
+  // Same-origin app files: cache-first, with a safe offline fallback.
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
@@ -150,9 +200,16 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => {
-          if (req.mode === "navigate") return caches.match("./index.html");
-        });
+        .catch(() =>
+          // Offline and not cached under this exact URL: retry ignoring a
+          // query string (e.g. "index.html?source=pwa"), then fall back to
+          // the app shell for page loads. Never resolve to `undefined`.
+          caches.match(req, { ignoreSearch: true }).then((hit) => {
+            if (hit) return hit;
+            if (req.mode === "navigate") return caches.match("./index.html");
+            return Response.error();
+          })
+        );
     })
   );
 });
