@@ -159,6 +159,9 @@ function computeDueReminders(data, flags, now) {
         ];
         exams.forEach(({ key, label }) => {
             let examDate = shiftDateByYears(BASE_EXAM_DATES[key], yearOffset);
+            // The user's own Jan date: count to the day before it, as the app does.
+            let mine = (data.mains1Date || "").split("|")[0];
+            if (key === "mains1" && yearOffset === 0 && mine) examDate = new Date(Date.parse(`${mine}T00:00:00+05:30`) - 86400000);
             let daysUntil = Math.ceil((examDate.getTime() - Date.now()) / 86400000);
             if (EXAM_MILESTONE_DAYS.includes(daysUntil)) {
                 let flagKey = `examMilestone_${key}_${daysUntil}_${todayKey}`;

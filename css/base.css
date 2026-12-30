@@ -294,6 +294,8 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
    darken the unrelated account/guest person-icon mask that also reads
    --title, which needs to stay light/visible against the dark background. */
 .app-title-main {
+    background: none; border: 0; padding: 0; cursor: pointer;
+    text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 6px;
     font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 46px;
@@ -853,3 +855,10 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
     .countdown-chip .chip-days { font-size: 23px; }
     .countdown-chip .chip-sub { font-size: 6.5px; }
 }
+
+#exam-date-dialog { margin: auto; width: min(320px, 90vw); padding: 20px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 12px; }
+#exam-date-dialog::backdrop { background: rgba(0,0,0,.5); }
+#exam-date-dialog p { margin: 8px 0 14px; color: var(--muted); }
+#exam-date-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+#exam-date-dialog button { padding: 10px; cursor: pointer; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+#exam-date-dialog button[aria-pressed="true"] { border: 2px solid var(--primary); font-weight: 700; }

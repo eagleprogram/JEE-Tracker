@@ -1,4 +1,4 @@
-import { getDB, saveDB, getPlannerDB, savePlannerDB, getRawFlag, setRawFlag, clearRawFlag, getSleepLog, writeSleepLog, getSleepPending, getSleepPendingUpdatedAt, setSleepPendingRaw, getSyllabusProgress, saveSyllabusProgress, getNotifSettings, saveNotifSettings, getYtHistory, saveYtHistory, getExamYear, setStoredExamYear, getAllMockTests, openMockDB, MOCK_STORE, getAllMistakeChapters, getMistakeEntry, saveMistakeEntry, getLastBackupAt, blankDay, ensureDayShape, getTombstones, saveTombstones } from './storage.js';
+import { getExamDateRecord, mergeExamDateRecord, getDB, saveDB, getPlannerDB, savePlannerDB, getRawFlag, setRawFlag, clearRawFlag, getSleepLog, writeSleepLog, getSleepPending, getSleepPendingUpdatedAt, setSleepPendingRaw, getSyllabusProgress, saveSyllabusProgress, getNotifSettings, saveNotifSettings, getYtHistory, saveYtHistory, getExamYear, setStoredExamYear, getAllMockTests, openMockDB, MOCK_STORE, getAllMistakeChapters, getMistakeEntry, saveMistakeEntry, getLastBackupAt, blankDay, ensureDayShape, getTombstones, saveTombstones } from './storage.js';
 // mistakes.js switched each chapter's stored record from one flat
 // {count, notes, files} blob to an `entries` array (separately editable
 // mistake log entries). normalizeRecord() upgrades either shape (a record
@@ -9,7 +9,7 @@ import { getTodayKey, dateKeyFromWall } from './utils.js';
 // Forward reference — ui.js lands alongside this file in Step 7. Only used
 // inside function bodies, safe against the circular module graph (both
 // showToast and everything imported here are hoisted function declarations).
-import { showToast, maybeShowGuestSignInReminder, hideGuestSignInReminder } from './ui.js';
+import { showToast, maybeShowGuestSignInReminder, hideGuestSignInReminder, renderExamYearUI, tickCountdowns } from './ui.js';
 // Forward reference — reports.js (Step 6) needs sendReportViaEmail for the
 // auto-report scheduler below.
 import { sendReportViaEmail } from './reports.js';
@@ -353,7 +353,7 @@ function buildCloudDocument(payload, now) {
         studyDB: payload.studyDB, plannerDB: payload.plannerDB, sleepLog: payload.sleepLog,
         sleepPending: payload.sleepPending, sleepPendingUpdatedAt: payload.sleepPendingUpdatedAt,
         tombstones: payload.tombstones, syllabusProgress: payload.syllabus,
-        notifSettings: getNotifSettings(), ytHistory: getYtHistory(), examYear: getExamYear(),
+        notifSettings: getNotifSettings(), ytHistory: getYtHistory(), examYear: getExamYear(), mains1Date: getExamDateRecord(),
         ytLastLink: getRawFlag("jee_yt_last_link") || "",
         // Lets the scheduled server-side push job (server/send-scheduled-alarms.js)
         // compute the "2+ days since backup" reminder too — it has no
@@ -438,6 +438,8 @@ export async function syncNow(silent = false) {
             mergedMockTests = mergeMockTestArraysForCloud(cloud.mockTests || [], localMockTests, mergedTombstones);
             mergedMistakeChapters = mergeMistakeChapterArraysForCloud(cloud.mistakeChapters || [], localMistakeChapters, mergedTombstones);
 
+            mergeExamDateRecord(cloud.mains1Date); // newest choice wins before it is written back
+
             tx.set(docRef, buildCloudDocument({
                 studyDB: mergedStudyDB, plannerDB: mergedPlannerDB, sleepLog: mergedSleepLog,
                 sleepPending: mergedSleepPending, sleepPendingUpdatedAt: mergedSleepPendingUpdatedAt,
@@ -459,6 +461,8 @@ export async function syncNow(silent = false) {
         setSleepPendingRaw(mergedSleepPending, mergedSleepPendingUpdatedAt);
         saveTombstones(mergedTombstones);
         saveSyllabusProgress(mergedSyllabus);
+        renderExamYearUI(); // show a date picked on another device
+        tickCountdowns();
         // restoreMockTests/restoreMistakeChapters apply the merged result
         // back to this device's own IndexedDB (add missing entries AND
         // remove anything now tombstoned) — so a sync is just as complete
@@ -1218,6 +1222,7 @@ async function applyCloudData(data) {
     if (data.notifSettings) saveNotifSettings(data.notifSettings);
     if (data.ytHistory) saveYtHistory(data.ytHistory);
     if (data.examYear) setStoredExamYear(data.examYear);
+    mergeExamDateRecord(data.mains1Date);
     if (data.ytLastLink) setRawFlag("jee_yt_last_link", data.ytLastLink);
     await restoreMockTests(data.mockTests, mergedTombstones);
     await restoreMistakeChapters(data.mistakeChapters, mergedTombstones);

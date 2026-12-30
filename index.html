@@ -444,12 +444,20 @@
 
 <div id="zen-backdrop" onclick="exitZenMode()"></div>
 
+<dialog id="exam-date-dialog" aria-labelledby="exam-date-heading">
+    <h2 id="exam-date-heading">Your exam date</h2>
+    <p id="exam-date-note"></p>
+    <div id="exam-date-options"></div>
+    <button type="button" id="exam-date-clear" onclick="pickExamDate('')">Clear date</button>
+    <button type="button" onclick="this.closest('dialog').close()">Close</button>
+</dialog>
+
 <div class="main-wrapper">
     <div class="header">
         <div class="app-title-wrap">
             <div class="app-title-row">
                 <img class="app-title-icon" src="assets/target-icon.png" alt="Target" width="52" height="52"/>
-                <span class="app-title-main" id="app-title-main">JEE 2027</span>
+                <button type="button" class="app-title-main" id="app-title-main" onclick="openExamDatePicker()" title="Set your exam date">JEE 2027</button>
             </div>
             <div class="app-title-text">
                 <span class="app-title-sub">Study Tracker</span>

@@ -1,5 +1,5 @@
 import { downloadBlob, getTodayKey } from './utils.js';
-import { getDB, saveDB, getPlannerDB, savePlannerDB, getNotifSettings, saveNotifSettings, getAllMockTests, openMockDB, MOCK_STORE, getSleepLog, writeSleepLog, getSleepPending, setSleepPending, getSyllabusProgress, saveSyllabusProgress, markBackupDone, getYtHistory, saveYtHistory, getExamYear, setStoredExamYear } from './storage.js';
+import { getExamDateRecord, mergeExamDateRecord, getDB, saveDB, getPlannerDB, savePlannerDB, getNotifSettings, saveNotifSettings, getAllMockTests, openMockDB, MOCK_STORE, getSleepLog, writeSleepLog, getSleepPending, setSleepPending, getSyllabusProgress, saveSyllabusProgress, markBackupDone, getYtHistory, saveYtHistory, getExamYear, setStoredExamYear } from './storage.js';
 import { renderYtHistory } from './youtube.js';
 // Forward references — land in later steps (ui.js Step 7; planner.js,
 // history.js, sleep.js, notifications.js Step 4; syllabus.js/mocktest.js
@@ -43,7 +43,8 @@ export async function exportDataJSON() {
         sleepPending: getSleepPending(),
         syllabusProgress: getSyllabusProgress(),
         ytHistory: getYtHistory(),
-        examYear: getExamYear()
+        examYear: getExamYear(),
+        mains1Date: getExamDateRecord()
     };
     downloadBlob(JSON.stringify(payload, null, 2), `jee-tracker-backup-${getTodayKey()}.json`, "application/json");
     markBackupDone();
@@ -81,6 +82,7 @@ export function importDataJSON(file) {
         if (payload.sleepPending) { setSleepPending(payload.sleepPending); renderSleepLog(); }
         if (payload.syllabusProgress && typeof payload.syllabusProgress === "object") { let sprog = getSyllabusProgress(); Object.assign(sprog, payload.syllabusProgress); saveSyllabusProgress(sprog); renderSyllabusTracker(); }
         if (payload.ytHistory && Array.isArray(payload.ytHistory)) { saveYtHistory(payload.ytHistory); renderYtHistory(); }
+        if (payload.mains1Date) { mergeExamDateRecord(payload.mains1Date); renderExamYearUI(); tickCountdowns(); }
         if (payload.examYear) { setStoredExamYear(payload.examYear); renderExamYearUI(); tickCountdowns(); }
 
         initToday(); renderSidebarTools(); renderPlannerCalendar(); updateLiveSummary(); loadHistoryData(); renderGarden(); renderHeatmap(); renderTrendChart();

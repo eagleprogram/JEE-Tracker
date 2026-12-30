@@ -345,6 +345,27 @@ export function getExamYear() {
 // routed through here so storage.js stays the only file touching localStorage.
 export function setStoredExamYear(year) { localStorage.setItem(EXAM_YEAR_KEY, String(year)); }
 
+// ----------------- MY JAN-SESSION EXAM DATE -----------------
+export const EXAM_DATE_KEY = "jee_mains1_date";
+export const MAINS1_DAYS = [20, 21, 22, 23, 24, 28];   // January 2027, per NTA
+export const MAINS1_PICK_OPENS = "2026-12-20T00:00:00+05:30"; // a month before the first paper
+// Stored as "YYYY-MM-DD|savedAt" so sync can keep whichever choice is newest.
+export function getExamDateRecord() { return localStorage.getItem(EXAM_DATE_KEY) || ""; }
+export function setExamDate(date) { localStorage.setItem(EXAM_DATE_KEY, `${date}|${Date.now()}`); }
+export function mergeExamDateRecord(remote) {
+    let savedAt = (r) => Number((r || "").split("|")[1]) || 0;
+    if (savedAt(remote) > savedAt(getExamDateRecord())) localStorage.setItem(EXAM_DATE_KEY, remote);
+}
+export function getMyExamDate() {
+    let date = getExamDateRecord().split("|")[0];
+    return getExamYear() === 2027 && MAINS1_DAYS.some(d => date === `2027-01-${d}`) ? date : "";
+}
+// The countdown ends as the day before the exam begins, so neither that day nor exam day is counted.
+export function getMains1Target() {
+    let date = getMyExamDate();
+    return date ? new Date(Date.parse(`${date}T00:00:00+05:30`) - 86400000) : null;
+}
+
 // ----------------- BACKUP -----------------
 export function markBackupDone() { localStorage.setItem("jee_last_backup", Date.now().toString()); }
 export function getLastBackupAt() {
