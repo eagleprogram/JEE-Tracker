@@ -457,9 +457,15 @@
                 <span class="app-title-sub">Study Tracker</span>
                 <select id="exam-year-select" aria-label="Exam year" onchange="setExamYear(this.value)" title="Shifts the countdowns and title. Dates are estimated — confirm official JEE dates once announced." style="background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:5px;">
                 </select>
-                <button type="button" id="exam-cal-btn" onclick="toggleExamCalendar()" aria-label="Set your exam date" aria-haspopup="dialog" aria-expanded="false" title="Set your exam date">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-                </button>
+                <span class="exam-cal-anchor">
+                    <button type="button" id="exam-cal-btn" onclick="toggleExamCalendar()" aria-label="Set your exam date" aria-haspopup="dialog" aria-expanded="false" title="Set your exam date">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                    </button>
+                    <span id="exam-cal-hint" role="status" hidden>
+                        <button type="button" onclick="toggleExamCalendar()">Select your exact exam date</button>
+                        <button type="button" aria-label="Remind me tomorrow" title="Remind me tomorrow" onclick="dismissDateReminder()">&times;</button>
+                    </span>
+                </span>
             </div>
         </div>
         <div class="header-chip-row">

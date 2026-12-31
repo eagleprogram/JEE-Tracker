@@ -18,7 +18,7 @@ import {
 
 import {
     showToast, closeSidebar, openSidebarPanel, checkDayRollover,
-    renderQuoteOfDay, renderExamYearUI, setExamYear, tickCountdowns, toggleExamCalendar, showExamSession, pickExamDate,
+    renderQuoteOfDay, renderExamYearUI, setExamYear, tickCountdowns, toggleExamCalendar, showExamSession, pickExamDate, dismissDateReminder,
     deleteCookiesAndReload, toggleZenMode, exitZenMode,
     hideGuestSignInReminder, guestReminderIgnore, guestReminderSnooze,
     guestReminderSignInClicked, runBootSignInGate, forceMobileZoomReflow,
@@ -132,7 +132,7 @@ Object.assign(window, {
     updateLiveSummary, flushAndRestartSegment,
     // ui.js
     showToast, closeSidebar, openSidebarPanel, checkDayRollover,
-    renderQuoteOfDay, renderExamYearUI, setExamYear, tickCountdowns, toggleExamCalendar, showExamSession, pickExamDate,
+    renderQuoteOfDay, renderExamYearUI, setExamYear, tickCountdowns, toggleExamCalendar, showExamSession, pickExamDate, dismissDateReminder,
     deleteCookiesAndReload, toggleZenMode, exitZenMode,
     hideGuestSignInReminder, guestReminderIgnore, guestReminderSnooze,
     guestReminderSignInClicked,

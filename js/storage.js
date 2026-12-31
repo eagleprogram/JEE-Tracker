@@ -337,9 +337,18 @@ export function getAllMistakeChapters() {
 }
 
 // ----------------- EXAM YEAR -----------------
+export const EXAM_YEAR_COUNT = 5;
+// The year list moves on by itself: once May ends (IST), that year's exams are
+// over and the list starts from the next year.
+export function getFirstExamYear() {
+    let ist = new Date(Date.now() + 5.5 * 3600000);
+    let year = ist.getUTCFullYear() + (ist.getUTCMonth() >= 5 ? 1 : 0);
+    return Math.max(BASE_EXAM_YEAR, year);
+}
 export function getExamYear() {
     let y = parseInt(localStorage.getItem(EXAM_YEAR_KEY), 10);
-    return (y && y >= 2027 && y <= 2031) ? y : BASE_EXAM_YEAR;
+    let first = getFirstExamYear();
+    return (y && y >= first && y < first + EXAM_YEAR_COUNT) ? y : first;
 }
 // Raw setter — original's setExamYear() (ui.js) wrote localStorage directly;
 // routed through here so storage.js stays the only file touching localStorage.
@@ -351,7 +360,7 @@ export function setStoredExamYear(year) { localStorage.setItem(EXAM_YEAR_KEY, St
 export const EXAM_SESSIONS = {
     mains1: { name: "JEE Main January Attempt", short: "JEE Main", months: [1], field: "mains1Date", key: "jee_mains1_date" },
     mains2: { name: "JEE Main April Attempt", short: "JEE Main", months: [4], field: "mains2Date", key: "jee_mains2_date" },
-    adv: { name: "JEE Advanced", short: "JEE Advanced", months: [5, 6], field: "advDate", key: "jee_adv_date" }
+    adv: { name: "JEE Advanced", short: "JEE Advanced", months: [5], field: "advDate", key: "jee_adv_date" }
 };
 // Stored as "YYYY-MM-DD|savedAt" so sync can keep whichever choice is newest.
 const savedAt = (r) => Number((r || "").split("|")[1]) || 0;
@@ -376,13 +385,13 @@ export function getMyExamTarget(session) {
     let date = getMyExamDate(session);
     return date ? new Date(Date.parse(`${date}T00:00:00+05:30`) - 86400000) : null;
 }
-// A session's calendar opens one month before its estimated date, and locks
+// A session's calendar opens one month before its default exam date, and locks
 // once the session's last month is over.
 export function getExamDateWindow(session) {
     let year = getExamYear();
     let estimate = new Date(BASE_EXAM_DATES[session]);
     estimate.setFullYear(estimate.getFullYear() + year - BASE_EXAM_YEAR);
-    let opens = new Date(estimate.getTime() - 31 * 86400000);
+    let opens = new Date(estimate.getTime() - 30 * 86400000);
     let last = EXAM_SESSIONS[session].months.at(-1);
     let closes = new Date(`${year}-${String(last + 1).padStart(2, "0")}-01T00:00:00+05:30`);
     return { opens, closes };

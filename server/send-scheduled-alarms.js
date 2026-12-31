@@ -151,7 +151,10 @@ function computeDueReminders(data, flags, now) {
     }
 
     if (s.examMilestones) {
-        let yearOffset = (data.examYear || BASE_EXAM_YEAR) - BASE_EXAM_YEAR;
+        // Same rule as the app: a year is over once May ends (IST).
+        let istToday = istNow();
+        let firstYear = Math.max(BASE_EXAM_YEAR, istToday.getUTCFullYear() + (istToday.getUTCMonth() >= 5 ? 1 : 0));
+        let yearOffset = Math.max(data.examYear || firstYear, firstYear) - BASE_EXAM_YEAR;
         let exams = [
             { key: "mains1", label: "JEE Mains Session 1" },
             { key: "mains2", label: "JEE Mains Session 2" },

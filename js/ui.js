@@ -1,5 +1,5 @@
 import { shiftDateByYears, getTodayKey } from './utils.js';
-import { getExamYear, setStoredExamYear, BASE_EXAM_YEAR, BASE_EXAM_DATES, EXAM_SESSIONS, getMyExamDate, getMyExamTarget, getExamDateWindow, setExamDate, getRawFlag, setRawFlag } from './storage.js';
+import { getExamYear, setStoredExamYear, BASE_EXAM_YEAR, BASE_EXAM_DATES, EXAM_SESSIONS, getMyExamDate, getMyExamTarget, getExamDateWindow, setExamDate, getFirstExamYear, EXAM_YEAR_COUNT, getRawFlag, setRawFlag } from './storage.js';
 import { getCurrentDayKey, setCurrentDayKey, flushAndRestartSegment, updateLiveSummary } from './timer.js';
 import { initToday } from './storage.js';
 import { renderSidebarTools, renderPlannerCalendar, carryOverIncompleteTodos, shouldPromptCarryOver } from './planner.js';
@@ -996,12 +996,16 @@ export function renderExamYearUI() {
             let mine = getMyExamDate(session);
             let examDay = new Date(target.getTime() + 86400000);
             document.getElementById(chipId).title = `${name} ${year}: ${mine ? "your exam is on" : "expected from"} ${fmtExamDate(examDay)}`;
-            document.querySelector(`#${chipId} .chip-label`).textContent = mine ? `${short} (${dayMonth(examDay)})` : short + tag;
+            // From one month before, the default exam date is shown until the user picks their own.
+            let dated = mine || new Date() >= getExamDateWindow(session).opens;
+            document.querySelector(`#${chipId} .chip-label`).textContent = dated ? `${short} (${dayMonth(examDay)})` : short + tag;
         });
     let sel = document.getElementById("exam-year-select");
     if (sel) {
-        if (!sel.options.length) {
-            for (let y = 2027; y <= 2031; y++) {
+        let first = getFirstExamYear();
+        if (!sel.options.length || Number(sel.options[0].value) !== first) {
+            sel.innerHTML = "";
+            for (let y = first; y < first + EXAM_YEAR_COUNT; y++) {
                 let opt = document.createElement("option");
                 opt.value = y; opt.innerText = `JEE ${y}`;
                 sel.appendChild(opt);
@@ -1009,6 +1013,31 @@ export function renderExamYearUI() {
         }
         sel.value = String(year);
     }
+    renderedDay = getTodayKey();
+    updateDateReminder();
+}
+
+// ----------------- DAILY "SELECT YOUR EXAM DATE" REMINDER -----------------
+// While the current session's calendar is open and no date is picked, the
+// calendar button stays highlighted and a short prompt appears once a day.
+const HINT_SEEN_KEY = "jee_exam_date_hint_seen";
+let renderedDay = "";
+
+const currentExamSession = () => Object.keys(EXAM_SESSIONS).find(id => new Date() < getExamDateWindow(id).closes);
+
+function updateDateReminder() {
+    let session = currentExamSession();
+    let pending = !!session && new Date() >= getExamDateWindow(session).opens && !getMyExamDate(session);
+    // Advanced is a single paper, so there is nothing left to ask once that day is over.
+    if (session === "adv" && Date.now() >= JEE_ADV_DATE.getTime() + 2 * 86400000) pending = false;
+    document.getElementById("exam-cal-btn").classList.toggle("needs-date", pending);
+    document.getElementById("exam-cal-hint").hidden = !pending || getRawFlag(HINT_SEEN_KEY) === getTodayKey()
+        || !document.getElementById("exam-cal").hidden;
+}
+
+export function dismissDateReminder() {
+    setRawFlag(HINT_SEEN_KEY, getTodayKey());
+    updateDateReminder();
 }
 
 export function setExamYear(year) {
@@ -1029,8 +1058,8 @@ export function toggleExamCalendar() {
     document.getElementById("exam-cal").hidden = false;
     document.getElementById("exam-cal-btn").setAttribute("aria-expanded", "true");
     // Only the current attempt is shown: the first one that isn't over yet.
-    let ids = Object.keys(EXAM_SESSIONS);
-    showExamSession(ids.find(id => new Date() < getExamDateWindow(id).closes) || ids.at(-1));
+    showExamSession(currentExamSession() || "adv");
+    dismissDateReminder();
     placeExamCalendar();
     document.addEventListener("pointerdown", onOutsidePress);
     document.addEventListener("keydown", onCalendarKey);
@@ -1120,9 +1149,12 @@ export function updateCountdown(targetDate, daysElId, subElId) {
         daysEl.classList.add("exam-today");
         // Every target is the day before the exam.
         let daysPast = Math.floor(-diffMs / 86400000);
-        let [big, small] = daysPast === 0 ? ["Tomorrow", "Rest and revise lightly"]
-            : daysPast === 1 ? ["Exam Day! 🎯", "All the best!"]
-            : ["Done", "Well done!"];
+        // A passed default date may not be theirs, so ask for it instead of congratulating.
+        let session = { "cd-mains-days": "mains1", "cd-mains2-days": "mains2", "cd-adv-days": "adv" }[daysElId];
+        let done = session === "adv" || getMyExamDate(session) || now >= getExamDateWindow(session).closes ? "Well Done!" : "Select Your Exam Date";
+        let [big, small] = daysPast === 0 ? ["Tomorrow", "Rest and Revise Lightly"]
+            : daysPast === 1 ? ["Exam Day! 🎯", "All the Best!"]
+            : ["Done", done];
         daysEl.innerHTML = big;
         document.getElementById(subElId).innerText = small;
         return;
@@ -1138,6 +1170,8 @@ export function updateCountdown(targetDate, daysElId, subElId) {
 }
 
 export function tickCountdowns() {
+    // A new day can open a calendar or move the year list on while the tab stays open.
+    if (getTodayKey() !== renderedDay) renderExamYearUI();
     updateCountdown(JEE_MAINS_DATE, "cd-mains-days", "cd-mains-sub");
     updateCountdown(JEE_MAINS2_DATE, "cd-mains2-days", "cd-mains2-sub");
     updateCountdown(JEE_ADV_DATE, "cd-adv-days", "cd-adv-sub");
