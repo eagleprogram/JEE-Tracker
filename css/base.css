@@ -305,7 +305,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
     font-family: 'Space Grotesk', monospace;
     font-weight: 700;
     font-size: 14px;
-    letter-spacing: 4px;
+    letter-spacing: 0;
     color: var(--muted);
     text-transform: uppercase;
     white-space: nowrap;
@@ -326,7 +326,9 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
    dropdown arrow so it doesn't overlap the last digit of the year. */
 #exam-year-select {
     font-size: 12px !important;
-    padding: 3px 20px 3px 8px !important;
+    padding: 0 2px !important;
+    margin: 0 !important;
+    height: 22px;
     width: auto !important;
     flex: 0 0 auto !important;
 }
@@ -709,7 +711,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
 
     .app-title-sub {
         font-size: 10px;
-        letter-spacing: 2.5px;
+        letter-spacing: 0;
     }
 
     #exam-year-select {
@@ -847,7 +849,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
 @media (max-width: 380px) {
     .app-title-main { font-size: 23px; }
     .app-title-icon { width: 30px; height: 30px; }
-    .app-title-sub { font-size: 9px; letter-spacing: 2px; }
+    .app-title-sub { font-size: 9px; letter-spacing: 0; }
     .header-chip-row { gap: 4px; }
     .countdown-chip .chip-label { font-size: 6.5px; }
     .countdown-chip .chip-days { font-size: 23px; }
@@ -855,7 +857,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
 }
 
 /* Exam date button (beside the year dropdown) and its small calendar */
-#exam-cal-btn { display: inline-flex; flex-shrink: 0; padding: 3px 6px; cursor: pointer; background: var(--card); color: var(--primary); border: 1px solid var(--border); border-radius: 5px; }
+#exam-cal-btn { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 22px; margin: 0; padding: 0; cursor: pointer; background: var(--card); color: var(--primary); border: 1px solid var(--border); border-radius: 5px; }
 #exam-cal-btn[aria-expanded="true"] { border-color: var(--primary); }
 #exam-cal { position: absolute; z-index: 1000; box-sizing: border-box; width: 264px; padding: 10px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 12px; }
 #exam-cal[hidden] { display: none; }
@@ -863,10 +865,22 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
 #exam-cal button:hover:not(:disabled) { border-color: var(--border); }
 #exam-cal button:disabled { cursor: default; opacity: .35; }
 #exam-cal button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); font-weight: 700; }
-.exam-cal-title { margin: 2px 0; font-weight: 700; text-align: center; }
+.exam-cal-title { margin: 2px 0; font-size: 16px; font-weight: 700; text-align: center; }
 .exam-cal-month { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 6px; color: var(--muted); }
 #exam-cal .exam-cal-month button { padding: 0 8px; font-size: 16px; }
 .exam-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .exam-cal-weekday { color: var(--muted); font-size: 10px; }
 .exam-cal-note { margin: 8px 0 0; color: var(--muted); text-align: center; }
-#exam-cal .exam-cal-clear { display: block; margin: 6px auto 0; padding: 4px 10px; border-color: var(--border); }
+#exam-cal .exam-cal-clear { display: block; margin: 6px auto 0; padding: 5px 12px; color: #f87171; border-color: #f87171; font-weight: 700; }
+#exam-cal .exam-cal-clear:hover { border-color: #ef4444; color: #ef4444; }
+
+/* Wide screens: large icon on the left, with the title and the
+   "Study Tracker + year + calendar" row stacked beside it. */
+@media (min-width: 1200px) {
+    .app-title-wrap { display: grid; grid-template-columns: auto auto; column-gap: 10px; row-gap: 0; align-items: center; margin-left: 8px; }
+    .app-title-row { display: contents; }
+    .app-title-icon { grid-column: 1; grid-row: 1 / span 2; width: 82px; height: 82px; }
+    .app-title-main { grid-column: 2; grid-row: 1; font-size: 54px; line-height: 1.1; }
+    .app-title-text { grid-column: 2; grid-row: 2; }
+    .app-title-sub { font-size: 16px; }
+}

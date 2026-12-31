@@ -349,8 +349,8 @@ export function setStoredExamYear(year) { localStorage.setItem(EXAM_YEAR_KEY, St
 // One saved date per session. No per-year date lists: each calendar is built
 // from the estimated session date, shifted to the selected exam year.
 export const EXAM_SESSIONS = {
-    mains1: { name: "JEE Main January attempt", short: "JEE Main", months: [1], field: "mains1Date", key: "jee_mains1_date" },
-    mains2: { name: "JEE Main April attempt", short: "JEE Main", months: [4], field: "mains2Date", key: "jee_mains2_date" },
+    mains1: { name: "JEE Main January Attempt", short: "JEE Main", months: [1], field: "mains1Date", key: "jee_mains1_date" },
+    mains2: { name: "JEE Main April Attempt", short: "JEE Main", months: [4], field: "mains2Date", key: "jee_mains2_date" },
     adv: { name: "JEE Advanced", short: "JEE Advanced", months: [5, 6], field: "advDate", key: "jee_adv_date" }
 };
 // Stored as "YYYY-MM-DD|savedAt" so sync can keep whichever choice is newest.

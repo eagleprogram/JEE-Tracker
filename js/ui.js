@@ -990,14 +990,13 @@ export function renderExamYearUI() {
     document.getElementById("app-title-main").textContent = `JEE ${year}`;
     // Each countdown target is the day BEFORE the exam, so the timer reaches
     // zero before the exam instead of rolling over on exam day.
-    [["mains1", "chip-mains1", JEE_MAINS_DATE, "Jan"], ["mains2", "chip-mains2", JEE_MAINS2_DATE, "Apr"], ["adv", "chip-adv", JEE_ADV_DATE, ""]]
+    [["mains1", "chip-mains1", JEE_MAINS_DATE, " January"], ["mains2", "chip-mains2", JEE_MAINS2_DATE, " April"], ["adv", "chip-adv", JEE_ADV_DATE, ""]]
         .forEach(([session, chipId, target, tag]) => {
             let { name, short } = EXAM_SESSIONS[session];
             let mine = getMyExamDate(session);
             let examDay = new Date(target.getTime() + 86400000);
             document.getElementById(chipId).title = `${name} ${year}: ${mine ? "your exam is on" : "expected from"} ${fmtExamDate(examDay)}`;
-            let label = mine ? dayMonth(examDay) : tag;
-            document.querySelector(`#${chipId} .chip-label`).textContent = label ? `${short} (${label})` : short;
+            document.querySelector(`#${chipId} .chip-label`).textContent = mine ? `${short} (${dayMonth(examDay)})` : short + tag;
         });
     let sel = document.getElementById("exam-year-select");
     if (sel) {
@@ -1103,7 +1102,7 @@ function renderExamCalendar() {
         <div class="exam-cal-month">${arrow(-1, "‹", "Previous month")}<span>${monthName}</span>${arrow(1, "›", "Next month")}</div>
         <div class="exam-cal-grid">${cells}</div>
         <p class="exam-cal-note">${note}</p>
-        ${mine ? `<button type="button" class="exam-cal-clear" onclick="pickExamDate('${calSession}', '')">Clear my date</button>` : ""}`;
+        ${mine ? `<button type="button" class="exam-cal-clear" onclick="pickExamDate('${calSession}', '')">Reset Exam Date</button>` : ""}`;
 }
 
 export function pickExamDate(session, date) {
