@@ -1,5 +1,5 @@
 import { shiftDateByYears, getTodayKey } from './utils.js';
-import { getExamYear, setStoredExamYear, BASE_EXAM_YEAR, BASE_EXAM_DATES, MAINS1_DAYS, MAINS1_PICK_OPENS, getMyExamDate, getMains1Target, setExamDate, getRawFlag, setRawFlag } from './storage.js';
+import { getExamYear, setStoredExamYear, BASE_EXAM_YEAR, BASE_EXAM_DATES, EXAM_SESSIONS, getMyExamDate, getMyExamTarget, getExamDateWindow, setExamDate, getRawFlag, setRawFlag } from './storage.js';
 import { getCurrentDayKey, setCurrentDayKey, flushAndRestartSegment, updateLiveSummary } from './timer.js';
 import { initToday } from './storage.js';
 import { renderSidebarTools, renderPlannerCalendar, carryOverIncompleteTodos, shouldPromptCarryOver } from './planner.js';
@@ -974,9 +974,9 @@ let JEE_MAINS_DATE, JEE_MAINS2_DATE, JEE_ADV_DATE;
 
 export function rebuildExamDates() {
     let offset = getExamYear() - BASE_EXAM_YEAR;
-    JEE_MAINS_DATE = getMains1Target() || shiftDateByYears(BASE_EXAM_DATES.mains1, offset);
-    JEE_MAINS2_DATE = shiftDateByYears(BASE_EXAM_DATES.mains2, offset);
-    JEE_ADV_DATE = shiftDateByYears(BASE_EXAM_DATES.adv, offset);
+    JEE_MAINS_DATE = getMyExamTarget("mains1") || shiftDateByYears(BASE_EXAM_DATES.mains1, offset);
+    JEE_MAINS2_DATE = getMyExamTarget("mains2") || shiftDateByYears(BASE_EXAM_DATES.mains2, offset);
+    JEE_ADV_DATE = getMyExamTarget("adv") || shiftDateByYears(BASE_EXAM_DATES.adv, offset);
 }
 rebuildExamDates();
 
@@ -988,15 +988,17 @@ export function renderExamYearUI() {
     // this dynamically-rebuilt span) — this only ever needs to update the
     // "JEE <year>" text itself when the exam year changes.
     document.getElementById("app-title-main").textContent = `JEE ${year}`;
-    // Countdown target is deliberately the day BEFORE the first Jan-session
-    // exam day (base: 19 Jan -> exam starts 20 Jan), so the timer reaches
-    // zero the day before the exam instead of rolling over on exam day.
-    let mainsExamStart = new Date(JEE_MAINS_DATE.getTime() + 86400000);
-    document.getElementById("chip-mains1").title = `JEE Main ${year} (Session 1) — exam starts ${fmtExamDate(mainsExamStart)}, last day counted ${fmtExamDate(new Date(JEE_MAINS_DATE.getTime() - 86400000))}`;
-    let mine = getMyExamDate();
-    document.querySelector("#chip-mains1 .chip-label").textContent = mine ? `JEE Main (${mine.slice(8)} Jan)` : "JEE Main (Jan)";
-    document.getElementById("chip-mains2").title = `JEE Main ${year} (Session 2) — ${fmtExamDate(JEE_MAINS2_DATE)}`;
-    document.getElementById("chip-adv").title = `JEE Advanced ${year} — ${fmtExamDate(JEE_ADV_DATE)}`;
+    // Each countdown target is the day BEFORE the exam, so the timer reaches
+    // zero before the exam instead of rolling over on exam day.
+    [["mains1", "chip-mains1", JEE_MAINS_DATE, "Jan"], ["mains2", "chip-mains2", JEE_MAINS2_DATE, "Apr"], ["adv", "chip-adv", JEE_ADV_DATE, ""]]
+        .forEach(([session, chipId, target, tag]) => {
+            let { name, short } = EXAM_SESSIONS[session];
+            let mine = getMyExamDate(session);
+            let examDay = new Date(target.getTime() + 86400000);
+            document.getElementById(chipId).title = `${name} ${year}: ${mine ? "your exam is on" : "expected from"} ${fmtExamDate(examDay)}`;
+            let label = mine ? dayMonth(examDay) : tag;
+            document.querySelector(`#${chipId} .chip-label`).textContent = label ? `${short} (${label})` : short;
+        });
     let sel = document.getElementById("exam-year-select");
     if (sel) {
         if (!sel.options.length) {
@@ -1011,43 +1013,117 @@ export function renderExamYearUI() {
 }
 
 export function setExamYear(year) {
+    closeExamCalendar();
     setStoredExamYear(year);
     rebuildExamDates();
     renderExamYearUI();
     tickCountdowns();
 }
 
-export function openExamDatePicker() {
-    let dialog = document.getElementById("exam-date-dialog");
-    let open = getExamYear() === 2027 && Date.now() >= Date.parse(MAINS1_PICK_OPENS);
-    let mine = getMyExamDate();
-    document.getElementById("exam-date-note").textContent = open
-        ? "Choose the date on your city intimation slip."
-        : (getExamYear() === 2027 ? "Date selection opens on 20 December 2026." : "Exam dates for this year aren't announced yet.");
-    document.getElementById("exam-date-options").innerHTML = open ? MAINS1_DAYS.map(d =>
-        `<button type="button" aria-pressed="${mine === `2027-01-${d}`}" onclick="pickExamDate('2027-01-${d}')">${d} Jan</button>`).join("") : "";
-    document.getElementById("exam-date-clear").hidden = !mine;
-    dialog.showModal();
+// ----------------- EXAM DATE CALENDAR -----------------
+const dayMonth = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+let calSession = "mains1";
+let calMonth = 1;
+
+export function toggleExamCalendar() {
+    if (!document.getElementById("exam-cal").hidden) return closeExamCalendar();
+    document.getElementById("exam-cal").hidden = false;
+    document.getElementById("exam-cal-btn").setAttribute("aria-expanded", "true");
+    // Only the current attempt is shown: the first one that isn't over yet.
+    let ids = Object.keys(EXAM_SESSIONS);
+    showExamSession(ids.find(id => new Date() < getExamDateWindow(id).closes) || ids.at(-1));
+    placeExamCalendar();
+    document.addEventListener("pointerdown", onOutsidePress);
+    document.addEventListener("keydown", onCalendarKey);
+    window.addEventListener("resize", placeExamCalendar);
 }
 
-export function pickExamDate(date) {
-    setExamDate(date);
+export function closeExamCalendar() {
+    document.getElementById("exam-cal").hidden = true;
+    document.getElementById("exam-cal-btn").setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", onOutsidePress);
+    document.removeEventListener("keydown", onCalendarKey);
+    window.removeEventListener("resize", placeExamCalendar);
+}
+
+function onOutsidePress(e) {
+    if (!e.target.closest("#exam-cal, #exam-cal-btn")) closeExamCalendar();
+}
+function onCalendarKey(e) {
+    if (e.key !== "Escape") return;
+    closeExamCalendar();
+    document.getElementById("exam-cal-btn").focus();
+}
+
+// Sits just under the button, pushed inwards if it would leave the screen.
+function placeExamCalendar() {
+    let cal = document.getElementById("exam-cal");
+    let btn = document.getElementById("exam-cal-btn").getBoundingClientRect();
+    let maxLeft = document.documentElement.clientWidth - cal.offsetWidth - 8;
+    cal.style.left = `${Math.max(8, Math.min(btn.left, maxLeft)) + window.scrollX}px`;
+    cal.style.top = `${btn.bottom + 6 + window.scrollY}px`;
+}
+
+export function showExamSession(session, month) {
+    calSession = session;
+    let mine = getMyExamDate(session);
+    let months = EXAM_SESSIONS[session].months;
+    calMonth = month || (mine ? Number(mine.slice(5, 7)) : months[0]);
+    renderExamCalendar();
+}
+
+function renderExamCalendar() {
+    let year = getExamYear();
+    let { name, months } = EXAM_SESSIONS[calSession];
+    let { opens, closes } = getExamDateWindow(calSession);
+    let now = new Date();
+    let open = now >= opens && now < closes;
+    let mine = getMyExamDate(calSession);
+    let mm = String(calMonth).padStart(2, "0");
+
+    let monthName = new Date(year, calMonth - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    let arrow = (step, text, label) => months.length < 2 ? "" :
+        `<button type="button" aria-label="${label}" ${months.includes(calMonth + step) ? "" : "disabled"} onclick="showExamSession('${calSession}', ${calMonth + step})">${text}</button>`;
+
+    let blanks = (new Date(year, calMonth - 1, 1).getDay() + 6) % 7; // week starts Monday
+    let count = new Date(year, calMonth, 0).getDate();
+    let cells = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(d => `<span class="exam-cal-weekday">${d}</span>`).join("")
+        + "<span></span>".repeat(blanks);
+    for (let day = 1; day <= count; day++) {
+        let date = `${year}-${mm}-${String(day).padStart(2, "0")}`;
+        cells += `<button type="button" class="exam-cal-day" aria-pressed="${mine === date}" ${open ? "" : "disabled"} onclick="pickExamDate('${calSession}', '${date}')">${day}</button>`;
+    }
+
+    let note = open ? "Choose your exact exam date"
+        : now < opens ? `Date selection opens on ${dayMonth(opens)} ${opens.getFullYear()}.`
+        : "This exam session is over.";
+
+    document.getElementById("exam-cal").innerHTML = `
+        <p class="exam-cal-title">${name}</p>
+        <div class="exam-cal-month">${arrow(-1, "‹", "Previous month")}<span>${monthName}</span>${arrow(1, "›", "Next month")}</div>
+        <div class="exam-cal-grid">${cells}</div>
+        <p class="exam-cal-note">${note}</p>
+        ${mine ? `<button type="button" class="exam-cal-clear" onclick="pickExamDate('${calSession}', '')">Clear my date</button>` : ""}`;
+}
+
+export function pickExamDate(session, date) {
+    setExamDate(session, date);
     renderExamYearUI();
     tickCountdowns();
-    document.getElementById("exam-date-dialog").close();
+    closeExamCalendar();
 }
 
-export function updateCountdown(targetDate, daysElId, subElId, isMyMains) {
+export function updateCountdown(targetDate, daysElId, subElId) {
     let now = new Date();
     let diffMs = targetDate - now;
     let daysEl = document.getElementById(daysElId);
     if (diffMs <= 0) {
         daysEl.classList.add("exam-today");
-        // For the Jan session the target is the day before the exam.
-        let daysPast = isMyMains ? Math.floor(-diffMs / 86400000) : 1;
+        // Every target is the day before the exam.
+        let daysPast = Math.floor(-diffMs / 86400000);
         let [big, small] = daysPast === 0 ? ["Tomorrow", "Rest and revise lightly"]
             : daysPast === 1 ? ["Exam Day! 🎯", "All the best!"]
-            : ["Done", getMyExamDate() ? "Well done!" : "Click JEE 2027 to set your date"];
+            : ["Done", "Well done!"];
         daysEl.innerHTML = big;
         document.getElementById(subElId).innerText = small;
         return;
@@ -1063,7 +1139,7 @@ export function updateCountdown(targetDate, daysElId, subElId, isMyMains) {
 }
 
 export function tickCountdowns() {
-    updateCountdown(JEE_MAINS_DATE, "cd-mains-days", "cd-mains-sub", true);
+    updateCountdown(JEE_MAINS_DATE, "cd-mains-days", "cd-mains-sub");
     updateCountdown(JEE_MAINS2_DATE, "cd-mains2-days", "cd-mains2-sub");
     updateCountdown(JEE_ADV_DATE, "cd-adv-days", "cd-adv-sub");
     checkDayRollover();

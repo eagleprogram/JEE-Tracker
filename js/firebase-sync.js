@@ -1,4 +1,4 @@
-import { getExamDateRecord, mergeExamDateRecord, getDB, saveDB, getPlannerDB, savePlannerDB, getRawFlag, setRawFlag, clearRawFlag, getSleepLog, writeSleepLog, getSleepPending, getSleepPendingUpdatedAt, setSleepPendingRaw, getSyllabusProgress, saveSyllabusProgress, getNotifSettings, saveNotifSettings, getYtHistory, saveYtHistory, getExamYear, setStoredExamYear, getAllMockTests, openMockDB, MOCK_STORE, getAllMistakeChapters, getMistakeEntry, saveMistakeEntry, getLastBackupAt, blankDay, ensureDayShape, getTombstones, saveTombstones } from './storage.js';
+import { getExamDateRecords, mergeExamDateRecords, getDB, saveDB, getPlannerDB, savePlannerDB, getRawFlag, setRawFlag, clearRawFlag, getSleepLog, writeSleepLog, getSleepPending, getSleepPendingUpdatedAt, setSleepPendingRaw, getSyllabusProgress, saveSyllabusProgress, getNotifSettings, saveNotifSettings, getYtHistory, saveYtHistory, getExamYear, setStoredExamYear, getAllMockTests, openMockDB, MOCK_STORE, getAllMistakeChapters, getMistakeEntry, saveMistakeEntry, getLastBackupAt, blankDay, ensureDayShape, getTombstones, saveTombstones } from './storage.js';
 // mistakes.js switched each chapter's stored record from one flat
 // {count, notes, files} blob to an `entries` array (separately editable
 // mistake log entries). normalizeRecord() upgrades either shape (a record
@@ -353,7 +353,7 @@ function buildCloudDocument(payload, now) {
         studyDB: payload.studyDB, plannerDB: payload.plannerDB, sleepLog: payload.sleepLog,
         sleepPending: payload.sleepPending, sleepPendingUpdatedAt: payload.sleepPendingUpdatedAt,
         tombstones: payload.tombstones, syllabusProgress: payload.syllabus,
-        notifSettings: getNotifSettings(), ytHistory: getYtHistory(), examYear: getExamYear(), mains1Date: getExamDateRecord(),
+        notifSettings: getNotifSettings(), ytHistory: getYtHistory(), examYear: getExamYear(), ...getExamDateRecords(),
         ytLastLink: getRawFlag("jee_yt_last_link") || "",
         // Lets the scheduled server-side push job (server/send-scheduled-alarms.js)
         // compute the "2+ days since backup" reminder too — it has no
@@ -438,7 +438,7 @@ export async function syncNow(silent = false) {
             mergedMockTests = mergeMockTestArraysForCloud(cloud.mockTests || [], localMockTests, mergedTombstones);
             mergedMistakeChapters = mergeMistakeChapterArraysForCloud(cloud.mistakeChapters || [], localMistakeChapters, mergedTombstones);
 
-            mergeExamDateRecord(cloud.mains1Date); // newest choice wins before it is written back
+            mergeExamDateRecords(cloud); // newest choice wins before it is written back
 
             tx.set(docRef, buildCloudDocument({
                 studyDB: mergedStudyDB, plannerDB: mergedPlannerDB, sleepLog: mergedSleepLog,
@@ -1222,7 +1222,7 @@ async function applyCloudData(data) {
     if (data.notifSettings) saveNotifSettings(data.notifSettings);
     if (data.ytHistory) saveYtHistory(data.ytHistory);
     if (data.examYear) setStoredExamYear(data.examYear);
-    mergeExamDateRecord(data.mains1Date);
+    mergeExamDateRecords(data);
     if (data.ytLastLink) setRawFlag("jee_yt_last_link", data.ytLastLink);
     await restoreMockTests(data.mockTests, mergedTombstones);
     await restoreMistakeChapters(data.mistakeChapters, mergedTombstones);

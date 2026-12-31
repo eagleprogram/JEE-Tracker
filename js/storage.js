@@ -345,25 +345,47 @@ export function getExamYear() {
 // routed through here so storage.js stays the only file touching localStorage.
 export function setStoredExamYear(year) { localStorage.setItem(EXAM_YEAR_KEY, String(year)); }
 
-// ----------------- MY JAN-SESSION EXAM DATE -----------------
-export const EXAM_DATE_KEY = "jee_mains1_date";
-export const MAINS1_DAYS = [20, 21, 22, 23, 24, 28];   // January 2027, per NTA
-export const MAINS1_PICK_OPENS = "2026-12-20T00:00:00+05:30"; // a month before the first paper
+// ----------------- MY EXAM DATES -----------------
+// One saved date per session. No per-year date lists: each calendar is built
+// from the estimated session date, shifted to the selected exam year.
+export const EXAM_SESSIONS = {
+    mains1: { name: "JEE Main January attempt", short: "JEE Main", months: [1], field: "mains1Date", key: "jee_mains1_date" },
+    mains2: { name: "JEE Main April attempt", short: "JEE Main", months: [4], field: "mains2Date", key: "jee_mains2_date" },
+    adv: { name: "JEE Advanced", short: "JEE Advanced", months: [5, 6], field: "advDate", key: "jee_adv_date" }
+};
 // Stored as "YYYY-MM-DD|savedAt" so sync can keep whichever choice is newest.
-export function getExamDateRecord() { return localStorage.getItem(EXAM_DATE_KEY) || ""; }
-export function setExamDate(date) { localStorage.setItem(EXAM_DATE_KEY, `${date}|${Date.now()}`); }
-export function mergeExamDateRecord(remote) {
-    let savedAt = (r) => Number((r || "").split("|")[1]) || 0;
-    if (savedAt(remote) > savedAt(getExamDateRecord())) localStorage.setItem(EXAM_DATE_KEY, remote);
+const savedAt = (r) => Number((r || "").split("|")[1]) || 0;
+export function getExamDateRecords() {
+    return Object.fromEntries(Object.values(EXAM_SESSIONS).map(s => [s.field, localStorage.getItem(s.key) || ""]));
 }
-export function getMyExamDate() {
-    let date = getExamDateRecord().split("|")[0];
-    return getExamYear() === 2027 && MAINS1_DAYS.some(d => date === `2027-01-${d}`) ? date : "";
+export function mergeExamDateRecords(remote) {
+    Object.values(EXAM_SESSIONS).forEach(s => {
+        let incoming = remote && remote[s.field];
+        if (savedAt(incoming) > savedAt(localStorage.getItem(s.key))) localStorage.setItem(s.key, incoming);
+    });
+}
+export function setExamDate(session, date) { localStorage.setItem(EXAM_SESSIONS[session].key, `${date}|${Date.now()}`); }
+export function getMyExamDate(session) {
+    let s = EXAM_SESSIONS[session];
+    let date = (localStorage.getItem(s.key) || "").split("|")[0];
+    let [year, month] = date.split("-").map(Number);
+    return year === getExamYear() && s.months.includes(month) ? date : "";
 }
 // The countdown ends as the day before the exam begins, so neither that day nor exam day is counted.
-export function getMains1Target() {
-    let date = getMyExamDate();
+export function getMyExamTarget(session) {
+    let date = getMyExamDate(session);
     return date ? new Date(Date.parse(`${date}T00:00:00+05:30`) - 86400000) : null;
+}
+// A session's calendar opens one month before its estimated date, and locks
+// once the session's last month is over.
+export function getExamDateWindow(session) {
+    let year = getExamYear();
+    let estimate = new Date(BASE_EXAM_DATES[session]);
+    estimate.setFullYear(estimate.getFullYear() + year - BASE_EXAM_YEAR);
+    let opens = new Date(estimate.getTime() - 31 * 86400000);
+    let last = EXAM_SESSIONS[session].months.at(-1);
+    let closes = new Date(`${year}-${String(last + 1).padStart(2, "0")}-01T00:00:00+05:30`);
+    return { opens, closes };
 }
 
 // ----------------- BACKUP -----------------

@@ -444,25 +444,22 @@
 
 <div id="zen-backdrop" onclick="exitZenMode()"></div>
 
-<dialog id="exam-date-dialog" aria-labelledby="exam-date-heading">
-    <h2 id="exam-date-heading">Your exam date</h2>
-    <p id="exam-date-note"></p>
-    <div id="exam-date-options"></div>
-    <button type="button" id="exam-date-clear" onclick="pickExamDate('')">Clear date</button>
-    <button type="button" onclick="this.closest('dialog').close()">Close</button>
-</dialog>
+<div id="exam-cal" role="dialog" aria-label="Choose your exam date" hidden></div>
 
 <div class="main-wrapper">
     <div class="header">
         <div class="app-title-wrap">
             <div class="app-title-row">
                 <img class="app-title-icon" src="assets/target-icon.png" alt="Target" width="52" height="52"/>
-                <button type="button" class="app-title-main" id="app-title-main" onclick="openExamDatePicker()" title="Set your exam date">JEE 2027</button>
+                <span class="app-title-main" id="app-title-main">JEE 2027</span>
             </div>
             <div class="app-title-text">
                 <span class="app-title-sub">Study Tracker</span>
                 <select id="exam-year-select" aria-label="Exam year" onchange="setExamYear(this.value)" title="Shifts the countdowns and title. Dates are estimated — confirm official JEE dates once announced." style="background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:5px;">
                 </select>
+                <button type="button" id="exam-cal-btn" onclick="toggleExamCalendar()" aria-label="Set your exam date" aria-haspopup="dialog" aria-expanded="false" title="Set your exam date">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                </button>
             </div>
         </div>
         <div class="header-chip-row">

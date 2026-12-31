@@ -1,5 +1,5 @@
 import { getTodayKey, shiftDateByYears } from './utils.js';
-import { getNotifSettings, saveNotifSettings, getPlannerDB, getRawFlag, setRawFlag, getExamYear, BASE_EXAM_YEAR, BASE_EXAM_DATES, getMains1Target, getLastBackupAt } from './storage.js';
+import { getNotifSettings, saveNotifSettings, getPlannerDB, getRawFlag, setRawFlag, getExamYear, BASE_EXAM_YEAR, BASE_EXAM_DATES, getMyExamTarget, getLastBackupAt } from './storage.js';
 import { getTimerState, getSegmentElapsedMs } from './timer.js';
 // Forward reference — ui.js lands in Step 7. Only called inside function
 // bodies, safe once the full module graph is wired in main.js.
@@ -610,7 +610,7 @@ function checkExamMilestones(s) {
     ];
     let now = Date.now();
     exams.forEach(({ key, label }) => {
-        let examDate = (key === "mains1" && getMains1Target()) || shiftDateByYears(BASE_EXAM_DATES[key], yearOffset);
+        let examDate = getMyExamTarget(key) || shiftDateByYears(BASE_EXAM_DATES[key], yearOffset);
         let daysUntil = Math.ceil((examDate.getTime() - now) / 86400000);
         if (EXAM_MILESTONE_DAYS.includes(daysUntil)) {
             let flagKey = `jee_exam_milestone_${key}_${daysUntil}_${getTodayKey()}`;

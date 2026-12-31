@@ -294,8 +294,6 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
    darken the unrelated account/guest person-icon mask that also reads
    --title, which needs to stay light/visible against the dark background. */
 .app-title-main {
-    background: none; border: 0; padding: 0; cursor: pointer;
-    text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 6px;
     font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 46px;
@@ -856,9 +854,19 @@ html { scrollbar-width: thin; scrollbar-color: var(--border) var(--bg); color-sc
     .countdown-chip .chip-sub { font-size: 6.5px; }
 }
 
-#exam-date-dialog { margin: auto; width: min(320px, 90vw); padding: 20px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 12px; }
-#exam-date-dialog::backdrop { background: rgba(0,0,0,.5); }
-#exam-date-dialog p { margin: 8px 0 14px; color: var(--muted); }
-#exam-date-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-#exam-date-dialog button { padding: 10px; cursor: pointer; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
-#exam-date-dialog button[aria-pressed="true"] { border: 2px solid var(--primary); font-weight: 700; }
+/* Exam date button (beside the year dropdown) and its small calendar */
+#exam-cal-btn { display: inline-flex; flex-shrink: 0; padding: 3px 6px; cursor: pointer; background: var(--card); color: var(--primary); border: 1px solid var(--border); border-radius: 5px; }
+#exam-cal-btn[aria-expanded="true"] { border-color: var(--primary); }
+#exam-cal { position: absolute; z-index: 1000; box-sizing: border-box; width: 264px; padding: 10px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 12px; }
+#exam-cal[hidden] { display: none; }
+#exam-cal button { padding: 5px 0; cursor: pointer; font: inherit; background: none; color: var(--text); border: 1px solid transparent; border-radius: 6px; }
+#exam-cal button:hover:not(:disabled) { border-color: var(--border); }
+#exam-cal button:disabled { cursor: default; opacity: .35; }
+#exam-cal button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); font-weight: 700; }
+.exam-cal-title { margin: 2px 0; font-weight: 700; text-align: center; }
+.exam-cal-month { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 6px; color: var(--muted); }
+#exam-cal .exam-cal-month button { padding: 0 8px; font-size: 16px; }
+.exam-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.exam-cal-weekday { color: var(--muted); font-size: 10px; }
+.exam-cal-note { margin: 8px 0 0; color: var(--muted); text-align: center; }
+#exam-cal .exam-cal-clear { display: block; margin: 6px auto 0; padding: 4px 10px; border-color: var(--border); }
